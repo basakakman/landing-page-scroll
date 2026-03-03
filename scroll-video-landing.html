@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Your Product</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: #000;
+      font-family: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+      color: #f5f5f7;
+    }
+
+    /* ── Canvas fills the whole screen ────────────────────── */
+    #stage {
+      position: fixed;
+      inset: 0;
+      background: #000;
+    }
+
+    #hero-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ── Loading overlay ──────────────────────────────────── */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 500;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.2rem;
+      transition: opacity 0.6s ease;
+    }
+    #loader.fade-out { opacity: 0; pointer-events: none; }
+
+    .loader-bar-track {
+      width: 160px;
+      height: 2px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .loader-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: #2997ff;
+      border-radius: 2px;
+      transition: width 0.1s linear;
+    }
+    #loader p {
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(245,245,247,0.4);
+    }
+
+    /* ── NAV ──────────────────────────────────────────────── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 200;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2rem;
+      height: 52px;
+      background: transparent;
+    }
+    .nav-logo {
+      font-size: 1.15rem; font-weight: 600;
+      color: #f5f5f7; text-decoration: none; letter-spacing: -0.01em;
+    }
+    .nav-links { display: flex; gap: 1.5rem; list-style: none; }
+    .nav-links a {
+      color: rgba(245,245,247,0.7); text-decoration: none;
+      font-size: 0.85rem; transition: color 0.2s;
+    }
+    .nav-links a:hover { color: #f5f5f7; }
+    .btn-nav {
+      background: #2997ff; color: #fff !important;
+      padding: 0.38rem 1rem; border-radius: 980px;
+      font-weight: 500 !important; font-size: 0.82rem !important;
+      transition: opacity 0.2s;
+    }
+    .btn-nav:hover { opacity: 0.85; }
+    @media (max-width: 600px) { .nav-links { display: none; } }
+
+    /* ── Top gradient so nav text stays readable ──────────── */
+    #top-gradient {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 160px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.5), transparent);
+      z-index: 5;
+      pointer-events: none;
+    }
+
+    /* ── Chapters — keyed to frame progress ───────────────── */
+    .chapter {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+      justify-content: center;
+      padding: 80px clamp(2rem, 8vw, 120px) 2rem;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.4s ease;
+    }
+    .chapter.visible { opacity: 1; }
+    .chapter.visible .chapter-cta { pointer-events: auto; }
+
+    .chapter-eyebrow {
+      font-size: 0.72rem; font-weight: 600;
+      letter-spacing: 0.14em; text-transform: uppercase;
+      color: #2997ff; margin-bottom: 0.65rem;
+    }
+    .chapter-title {
+      font-size: clamp(2rem, 5vw, 4.5rem);
+      font-weight: 700; letter-spacing: -0.03em; line-height: 1.05;
+      color: #f5f5f7; max-width: 600px;
+      text-shadow: 0 2px 24px rgba(0,0,0,0.7);
+      margin-bottom: 0.9rem;
+    }
+    .chapter-body {
+      font-size: clamp(0.9rem, 1.8vw, 1.15rem);
+      color: rgba(245,245,247,0.75); max-width: 460px;
+      line-height: 1.6; text-shadow: 0 2px 12px rgba(0,0,0,0.9);
+    }
+    .chapter-cta {
+      margin-top: 2rem; display: flex; gap: 0.85rem; flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex; align-items: center;
+      padding: 0.7rem 1.6rem; border-radius: 980px;
+      font-size: 0.92rem; font-weight: 500;
+      text-decoration: none; cursor: pointer; border: none;
+      transition: transform 0.15s, opacity 0.15s;
+    }
+    .btn:hover  { transform: scale(1.04); }
+    .btn:active { transform: scale(0.97); }
+    .btn-glass {
+      background: rgba(255,255,255,0.14); color: #f5f5f7;
+      border: 1px solid rgba(255,255,255,0.28);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    }
+    .btn-glass:hover { background: rgba(255,255,255,0.22); }
+
+    /* ── Progress stripe ──────────────────────────────────── */
+    #progress-bar {
+      position: fixed;
+      bottom: 0; left: 0; z-index: 100;
+      height: 2px; width: 0%;
+      background: #2997ff;
+    }
+
+    /* ── Scroll hint ──────────────────────────────────────── */
+    #scroll-hint {
+      position: fixed;
+      bottom: 2.5rem; left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      display: flex; flex-direction: column;
+      align-items: center; gap: 0.4rem;
+      color: rgba(245,245,247,0.45);
+      font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase;
+      transition: opacity 0.6s ease;
+      pointer-events: none;
+    }
+    #scroll-hint.hidden { opacity: 0; }
+    .hint-arrow {
+      width: 16px; height: 16px;
+      border-right: 1.5px solid rgba(245,245,247,0.35);
+      border-bottom: 1.5px solid rgba(245,245,247,0.35);
+      transform: rotate(45deg);
+      animation: bounce 1.8s infinite;
+    }
+    @keyframes bounce {
+      0%, 100% { transform: rotate(45deg) translateY(0); }
+      50%       { transform: rotate(45deg) translateY(5px); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Loading screen -->
+  <div id="loader">
+    <p>Loading</p>
+    <div class="loader-bar-track">
+      <div class="loader-bar-fill" id="loader-fill"></div>
+    </div>
+  </div>
+
+  <!-- Canvas — all frames drawn here -->
+  <div id="stage">
+    <canvas id="hero-canvas"></canvas>
+  </div>
+
+  <!-- Top gradient (keeps nav readable) -->
+  <div id="top-gradient"></div>
+
+  <!-- NAV -->
+  <nav>
+    <a href="#" class="nav-logo">YourBrand</a>
+    <ul class="nav-links">
+      <li><a href="#">Features</a></li>
+      <li><a href="#">Specs</a></li>
+      <li><a href="#">Support</a></li>
+      <li><a href="#" class="btn-nav">Buy Now</a></li>
+    </ul>
+  </nav>
+
+  <!-- Chapters — data-start/data-end are 0→1 fractions of total frames -->
+  <div class="chapter visible" data-start="0" data-end="0.25">
+    <span class="chapter-eyebrow">Introducing</span>
+    <h1 class="chapter-title">Your Product Name</h1>
+    <p class="chapter-body">
+      One headline that captures the feeling. Designed for people who want something extraordinary.
+    </p>
+    <div class="chapter-cta">
+      <a href="#" class="btn btn-glass">Learn more ↓</a>
+    </div>
+  </div>
+
+  <div class="chapter" data-start="0.23" data-end="0.50">
+    <span class="chapter-eyebrow">Performance</span>
+    <h2 class="chapter-title">10× faster.<br/>Half the size.</h2>
+    <p class="chapter-body">
+      Replace this with your first feature callout. Keep it short — let the visuals do the talking.
+    </p>
+  </div>
+
+  <div class="chapter" data-start="0.48" data-end="0.75">
+    <span class="chapter-eyebrow">Design</span>
+    <h2 class="chapter-title">Built different.<br/>By design.</h2>
+    <p class="chapter-body">
+      A second feature callout. Adjust data-start and data-end to align text with specific moments in your video.
+    </p>
+  </div>
+
+  <div class="chapter" data-start="0.73" data-end="1.0">
+    <span class="chapter-eyebrow">The full picture</span>
+    <h2 class="chapter-title">Nothing else<br/>comes close.</h2>
+    <p class="chapter-body">
+      Final chapter — appears as the video reaches its end.
+    </p>
+  </div>
+
+  <div id="progress-bar"></div>
+  <div id="scroll-hint">
+    <span>Scroll to explore</span>
+    <div class="hint-arrow"></div>
+  </div>
+
+  <script>
+  /*
+    UNIFIED VELOCITY LOOP
+    ─────────────────────
+    There is no "autoplay mode" vs "scrub mode" — just one loop,
+    always running. A `velocity` value drives the playhead:
+
+      velocity = +1  →  forward at normal speed (autoplay)
+      velocity = +5  →  forward 5× faster
+      velocity = -3  →  reverse at 3× speed
+
+    Wheel/touch events push velocity up or down. Every frame,
+    velocity decays back toward BASE_VELOCITY (+1), so the video
+    naturally resumes forward playback after the user stops scrolling.
+    The playhead wraps at both ends, so it loops cleanly in either direction.
+  */
+
+    /* ── Config (tune these to taste) ──────────────────────── */
+    const TOTAL_FRAMES  = 192;   // frame_0001.jpg … frame_0192.jpg
+    const FPS           = 24;    // normal forward playback speed
+    const BASE_VELOCITY = 1;     // target velocity when idle (1 = normal forward)
+    const DECAY         = 0.94;  // per-frame pull toward BASE (framerate-normalised)
+                                  // lower = snaps back faster, higher = lingers longer
+    const SENSITIVITY   = 0.20;  // velocity change per wheel deltaY unit
+    const MAX_VELOCITY  = 48;    // hard cap (TOTAL_FRAMES / 4 is a safe ceiling)
+
+    /* ── Elements ───────────────────────────────────────────── */
+    const canvas      = document.getElementById('hero-canvas');
+    const ctx         = canvas.getContext('2d', { alpha: false });
+    const loaderEl    = document.getElementById('loader');
+    const loaderFill  = document.getElementById('loader-fill');
+    const progressBar = document.getElementById('progress-bar');
+    const scrollHint  = document.getElementById('scroll-hint');
+    const chapters    = Array.from(document.querySelectorAll('.chapter'));
+
+    /* ── State ──────────────────────────────────────────────── */
+    const frames  = new Array(TOTAL_FRAMES).fill(null);
+    let loaded    = 0;
+    let playhead  = 0;              // current position (float, wraps 0–TOTAL_FRAMES)
+    let velocity  = BASE_VELOCITY;  // frames-per-(1000/FPS)ms
+    let lastTime  = 0;
+    let rafId     = null;
+
+    /* ── Canvas: retina-aware, cover-fill ───────────────────── */
+    function resizeCanvas() {
+      canvas.width  = window.innerWidth  * devicePixelRatio;
+      canvas.height = window.innerHeight * devicePixelRatio;
+      canvas.style.width  = window.innerWidth  + 'px';
+      canvas.style.height = window.innerHeight + 'px';
+      const img = frames[Math.round(playhead) % TOTAL_FRAMES];
+      if (img) drawCover(img);
+    }
+    resizeCanvas();
+    window.addEventListener('resize', resizeCanvas);
+
+    function drawCover(img) {
+      const cw = canvas.width,  ch = canvas.height;
+      const iw = img.naturalWidth, ih = img.naturalHeight;
+      const scale = Math.max(cw / iw, ch / ih);
+      ctx.drawImage(img, (cw - iw * scale) / 2, (ch - ih * scale) / 2, iw * scale, ih * scale);
+    }
+
+    function renderFrame(pos) {
+      const i = ((Math.round(pos) % TOTAL_FRAMES) + TOTAL_FRAMES) % TOTAL_FRAMES;
+      const img = frames[i];
+      if (!img) return;
+      drawCover(img);
+      const progress = i / (TOTAL_FRAMES - 1);
+      progressBar.style.width = (progress * 100) + '%';
+      chapters.forEach(ch => {
+        const s = parseFloat(ch.dataset.start ?? 0);
+        const e = parseFloat(ch.dataset.end   ?? 1);
+        ch.classList.toggle('visible', progress >= s && progress <= e);
+      });
+    }
+
+    /* ── Main loop (runs forever after start) ───────────────── */
+    function mainLoop(timestamp) {
+      const dt = Math.min(timestamp - lastTime, 50); // cap at 50 ms to ignore tab-switch gaps
+      lastTime = timestamp;
+
+      // Framerate-normalised decay: DECAY^(dt / 16.67ms) keeps feel consistent at any fps
+      const decay = Math.pow(DECAY, dt / (1000 / 60));
+      velocity = velocity * decay + BASE_VELOCITY * (1 - decay);
+
+      // Advance playhead proportional to elapsed time and velocity
+      playhead += velocity * (dt / (1000 / FPS));
+
+      // Wrap so it loops seamlessly in both directions
+      playhead = ((playhead % TOTAL_FRAMES) + TOTAL_FRAMES) % TOTAL_FRAMES;
+
+      renderFrame(playhead);
+      rafId = requestAnimationFrame(mainLoop);
+    }
+
+    /* ── Wheel: push velocity; decay does the rest ──────────── */
+    window.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      velocity = Math.max(-MAX_VELOCITY, Math.min(MAX_VELOCITY,
+        velocity + e.deltaY * SENSITIVITY
+      ));
+      scrollHint.classList.add('hidden');
+    }, { passive: false });
+
+    /* ── Touch ──────────────────────────────────────────────── */
+    let touchY = null;
+    window.addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, { passive: true });
+    window.addEventListener('touchmove', e => {
+      if (touchY === null) return;
+      e.preventDefault();
+      const delta = touchY - e.touches[0].clientY; // swipe up = forward
+      touchY = e.touches[0].clientY;
+      velocity = Math.max(-MAX_VELOCITY, Math.min(MAX_VELOCITY,
+        velocity + delta * SENSITIVITY
+      ));
+      scrollHint.classList.add('hidden');
+    }, { passive: false });
+    window.addEventListener('touchend', () => { touchY = null; }, { passive: true });
+
+    /* ── Progressive frame loading ──────────────────────────── */
+    function loadFrame(i) {
+      return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => {
+          frames[i] = img;
+          loaderFill.style.width = Math.round(++loaded / TOTAL_FRAMES * 100) + '%';
+          resolve();
+        };
+        img.onerror = resolve;
+        img.src = `frames/frame_${String(i + 1).padStart(4, '0')}.jpg`;
+      });
+    }
+
+    async function loadAllFrames() {
+      // Phase 1 — first 30 frames: wait before starting
+      await Promise.all(Array.from({ length: 30 }, (_, i) => loadFrame(i)));
+
+      loaderEl.classList.add('fade-out');
+      setTimeout(() => loaderEl.remove(), 700);
+
+      // Start the unified loop
+      renderFrame(0);
+      lastTime = performance.now();
+      rafId = requestAnimationFrame(mainLoop);
+
+      // Phase 2 — rest of frames: 8 parallel workers in background
+      const queue = Array.from({ length: TOTAL_FRAMES - 30 }, (_, i) => i + 30);
+      const worker = async () => { while (queue.length) await loadFrame(queue.shift()); };
+      await Promise.all(Array.from({ length: 8 }, worker));
+    }
+
+    loadAllFrames();
+  </script>
+</body>
+</html>
