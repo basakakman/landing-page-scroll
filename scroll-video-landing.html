@@ -286,9 +286,9 @@
     const TOTAL_FRAMES  = 192;   // frame_0001.jpg … frame_0192.jpg
     const FPS           = 24;    // normal forward playback speed
     const BASE_VELOCITY = 1;     // target velocity when idle (1 = normal forward)
-    const DECAY         = 0.94;  // per-frame pull toward BASE (framerate-normalised)
+    const DECAY         = 0.98;  // per-frame pull toward BASE (framerate-normalised)
                                   // lower = snaps back faster, higher = lingers longer
-    const SENSITIVITY   = 0.20;  // velocity change per wheel deltaY unit
+    const SENSITIVITY   = 0.06;  // velocity change per wheel deltaY unit
     const MAX_VELOCITY  = 48;    // hard cap (TOTAL_FRAMES / 4 is a safe ceiling)
 
     /* ── Elements ───────────────────────────────────────────── */
